@@ -65,6 +65,21 @@ MAX_VOLUME_ML: int = 1000  # the top of the volume Meter's scale
 CALCULATION_HEADER: list[str] = ["Compound", "Molarity (M)", "Volume (mL)", "Grams needed",]
 REACTION_HEADER: list[str] = ["Reactants", "Products", "Result"]
 
+#### Home page and how to use page text ####
+FEATURES: list[str] = [
+    "Calculate Molarity: gives the grams you need and a picture of the solution",
+    "Search Reactions: checks if a reaction was already tested",
+    "Log a reaction: adds a reaction you tested",
+]
+STEPS: list[str] = [
+    "Pick a tool on the home page and press Go",
+    "Molarity example: KOH, 0.1, 500 (mL)",
+    "Search example: HCl, NaOH (separate reactants with commas)",
+    "Calculations are saved on the Past Calculations page",
+    "Logged reactions are saved on the All Logged Reactions page",
+    "The two are separate, a calculation does not add to the reaction log",
+]
+
 #### Sizes and colors (SVG pixels) for the before/after picture of a solution ####
 SVG_WIDTH: int = 480
 SVG_HEIGHT: int = 260
@@ -566,14 +581,47 @@ def index(state: State) -> Page:
     state.lastMessage = ""
     return Page(state, [
         Header("Lab Helper"),
-        "Quick molarity math and a check for reactions already tested.",
+        Header("Quick molarity math and a check for reactions already tested.", 3),
+        BulletedList(FEATURES),
         HorizontalRule(),
         "What do you need?",
         LineBreak(),
         SelectBox("tool", TOOL_CHOICES, TOOL_CHOICES[0]),
         LineBreak(),
         Button("Go", choose_tool),
-        Button("See all logged reactions", reaction_list), ])
+        Button("How to use", how_to_use),
+        Button("See all logged reactions", reaction_list),
+        Button("See past calculations", past_calculations), ])
+
+@route
+def how_to_use(state: State) -> Page:
+    """
+    Short page that explains how to use the site.
+    Parameters:state (State)
+    Returns:Page
+    """
+    return Page(state, [
+        Header("How to use"),
+        BulletedList(STEPS),
+        Button("Home", index), ])
+
+@route
+def past_calculations(state: State) -> Page:
+    """
+    Shows every saved molarity calculation as a table.
+    Parameters:state (State)
+    Returns:Page
+    """
+    return Page(state, [
+        Header("Past Calculations"),
+    ] + show_table(
+        calculation_rows(state.calculations),
+        CALCULATION_HEADER,
+        "No calculations yet.",
+    ) + [
+        Button("New calculation", molarity_form),
+        Button("Clear history", clear_history),
+        Button("Home", index), ])
 
 @route
 def choose_tool(state: State, tool: str) -> Page:
@@ -597,6 +645,8 @@ def molarity_form(state: State) -> Page:
         Header("Molarity Calculator"),
         state.lastMessage,
         LineBreak(),
+        "Your result is saved under Past Calculations.",
+        LineBreak(),
         "Formula (e.g. KOH or CaCl2, capitals matter): ",
         TextBox("formula", "KOH"),
         LineBreak(),
@@ -608,6 +658,7 @@ def molarity_form(state: State) -> Page:
         LineBreak(),
         LineBreak(),
         Button("Calculate", calculate_molarity),
+        Button("Past calculations", past_calculations),
         Button("Home", index),])
 
 @route
@@ -685,6 +736,7 @@ def search_form(state: State) -> Page:
         LineBreak(),
         LineBreak(),
         Button("Search", search_reactions),
+        Button("See all logged reactions", reaction_list),
         Button("Home", index), ])
 
 @route
@@ -728,6 +780,8 @@ def log_form(state: State) -> Page:
     return Page(state, [
         Header("Log a Reaction"),
         state.lastMessage,
+        LineBreak(),
+        "This adds to the reaction log, not your past calculations.",
         LineBreak(),
         "Reactants, separated by commas: ",
         TextBox("reactants", ""),
@@ -874,6 +928,11 @@ assert_equal(add_reaction(start_state(), "KOH, HCl", "KCl + H2O", True).state.re
 assert_equal(len(add_reaction(start_state(), "KOH, HCl", "  ", True).state.reactions), 8)
 assert_equal(reaction_list(start_state()).content[0], Header("All Logged Reactions"))
 assert_equal(len(reaction_list(start_state()).state.reactions), 8)
+assert_equal(how_to_use(start_state()).content[0], Header("How to use"))
+assert_equal(len(FEATURES), 3)
+assert_equal(len(STEPS), 6)
+assert_equal(past_calculations(start_state()).content[0], Header("Past Calculations"))
+assert_equal(past_calculations(start_state()).content[1], "No calculations yet.")
 set_website_style("simple")
 
 start_server(start_state())
